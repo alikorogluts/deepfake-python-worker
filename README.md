@@ -1,4 +1,4 @@
-# DeepFake Detection – Python Worker
+# TruvaLens · Python analiz servisi
 
 [![Worker contracts](https://github.com/alikorogluts/deepfake-python-worker/actions/workflows/ci.yml/badge.svg)](https://github.com/alikorogluts/deepfake-python-worker/actions/workflows/ci.yml)
 
@@ -52,7 +52,7 @@ Bu servis, `.NET Web API`'nin `analysis_queue`'ya koyduğu görevleri tüketir, 
 ## Proje Yapısı (Clean Architecture)
 
 ```
-deepfake-worker/
+deepfake-python-worker/
 │
 ├── src/
 │   │
@@ -72,7 +72,7 @@ deepfake-worker/
 │   │   │   ├── ela_service.py          ← ELA analizi
 │   │   │   ├── fft_service.py          ← FFT analizi
 │   │   │   ├── metadata_service.py     ← EXIF analizi
-│   │   │   └── model_service.py        ← CNN simülasyonu + Grad-CAM
+│   │   │   └── model_service.py        ← SwinV2 Tiny ve görsel katman
 │   │   ├── http/
 │   │   │   └── http_image_downloader.py  ← URL'den görsel indirir
 │   │   ├── messaging/
@@ -115,92 +115,44 @@ Worker/Main → Application → Domain ← Infrastructure
 | Python      | 3.11+    |
 | RabbitMQ    | 3.13     |
 
-### Python Bağımlılıkları
+### Docker Compose ile çalıştırma
 
-```txt
-pillow>=10.3.0
-numpy==1.26.3
-opencv-python==4.9.0.80
-requests==2.31.0
-pika==1.3.2
-python-dotenv==1.0.0
-```
+Bu depo Python servisini ve RabbitMQ'yu içerir. [ASP.NET Core API](https://github.com/alikorogluts/DeepFake-.NET-WebAPI) ayrı çalışır. Model ağırlıkları depoda bulunmaz.
 
-### .NET NuGet
-
-```bash
-dotnet add package RabbitMQ.Client --version 6.8.1
-dotnet add package Microsoft.Extensions.Hosting
-```
-
----
-
-## Çalıştırma
-
-### Docker Compose (Önerilen)
-
-```bash
-# 1. Projeyi klonla
-git clone https://github.com/cihanoren/DeepFake-python.git
-cd DeepFake-python
-
-# 2. Ortam dosyasını oluştur
+```sh
+git clone https://github.com/alikorogluts/deepfake-python-worker.git
+cd deepfake-python-worker
 cp .env.example .env
-
-# 3. Build & başlat
-docker-compose up -d --build
-
-# 4. Servisleri kontrol et
-docker-compose ps
-
-# 5. Worker loglarını izle
-docker-compose logs -f python-worker
-
-# 6. RabbitMQ Yönetim UI
-# http://localhost:15672  →  admin / admin123
-
-# Durdur
-docker-compose down
+mkdir -p models
 ```
 
-### Yerel Geliştirme
+1. Güvendiğin SwinV2 Tiny ağırlık dosyasını `models/best_swinv2.pth` konumuna yerleştir. [Compose](docker-compose.yml) bu klasörü konteynere salt okunur bağlar.
+2. `.env` içinde `RABBITMQ_USER` ve `RABBITMQ_PASS` için yeni geliştirme değerleri seç. API'yi aynı sunucu ve kuyruklara bağla. Yerel kullanımda `RABBITMQ_URL` tanımlıysa bağlantı ayarlarını kontrol et.
+3. RabbitMQ portlarını yalnızca güvendiğin geliştirme ortamında aç.
 
-```bash
-pip install -r requirements.txt
-
-# RabbitMQ (sadece bu servis)
-docker-compose up -d rabbitmq
-
-# Worker'ı başlat
-python -m src.worker.main
+```sh
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail 50 python-worker
 ```
 
----
+Servisleri durdurmak ve kuyruk verilerini korumak için `docker compose down` kullan.
 
-## .env Dosyası
+### Yerel geliştirme
 
-```env
-# RabbitMQ
-RABBITMQ_HOST=rabbitmq
-RABBITMQ_PORT=5672
-RABBITMQ_USER=admin
-RABBITMQ_PASS=admin123
+Python 3.11 ortamında [bağımlılıkları](requirements.txt) kur. Yerel süreç için `MODEL_PATH` değerini bilgisayardaki dosyaya yönlendir.
 
-# Kuyruk isimleri (opsiyonel, varsayılanlar mevcut)
-ANALYSIS_QUEUE=analysis_queue
-RESULT_QUEUE=result_queue
-
-# Worker
-WORKER_THREADS=4
-
-# Railway / CloudAMQP (varsa RABBITMQ_HOST/PORT'u ezer)
-# RABBITMQ_URL=amqps://user:pass@host/vhost
-
-# .NET için
-# DB_CONNECTION=Server=...;Database=DeepFakeDb;
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+docker compose up -d rabbitmq
+MODEL_PATH="$PWD/models/best_swinv2.pth" python -m src.worker.main
 ```
 
----
+### Mesaj testleri
+
+`python3 -m unittest discover -s tests -v` komutu giriş mesajlarını model ve RabbitMQ çalıştırmadan denetler. [Model servisi](src/infrastructure/analysis/model_service.py) sonuç görselini `_simple_overlay` ile oluşturur. `GradcamImageBase64` alanı geriye dönük uyumluluk için korunur. Görsel, modelin kararını açıklayan bir Grad-CAM haritası olarak yorumlanmamalıdır.
 
 ## Mesaj Formatı
 
@@ -279,14 +231,9 @@ WORKER_THREADS=4
 python benchmark.py --n 5
 ```
 
-### 4. Yatay Ölçeklendirme
+### 4. Yatay ölçeklendirme
 
-```bash
-# 3 worker paralel çalışır; RabbitMQ yükü otomatik dağıtır
-docker-compose up --scale python-worker=3 -d
-```
-
----
+Compose tanımındaki sabit `container_name` birden fazla kopyaya engel olur. Ölçeklendirme denemesinden önce bu alanı worker servisinden kaldır ve her kopya için model belleğini hesaba kat.
 
 ## Production Önerileri
 
@@ -328,16 +275,16 @@ if retry_count >= 3:
 
 ```bash
 # Queue durumu
-docker exec deepfake-rabbitmq rabbitmqctl list_queues name messages consumers
+docker compose exec rabbitmq rabbitmqctl list_queues name messages consumers
 
 # Worker logları
-docker-compose logs -f python-worker
+docker compose logs -f python-worker
 
 # Worker yeniden başlat
-docker-compose restart python-worker
+docker compose restart python-worker
 
 # Temizlik
-docker-compose down -v && docker system prune -a
+docker compose down
 ```
 
 ---
@@ -345,4 +292,4 @@ docker-compose down -v && docker system prune -a
 ## İletişim
 
 **Proje Sahipleri:** [alikorogluts](https://github.com/alikorogluts) · [cihanoren](https://github.com/cihanoren)  
-**Sorun Bildirme:** [GitHub Issues](https://github.com/cihanoren/DeepFake-python/issues)
+**Sorun Bildirme:** [GitHub Issues](https://github.com/alikorogluts/deepfake-python-worker/issues)
