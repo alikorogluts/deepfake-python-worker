@@ -1,6 +1,6 @@
 # TruvaLens · Python analiz servisi
 
-[![Worker contracts](https://github.com/alikorogluts/deepfake-python-worker/actions/workflows/ci.yml/badge.svg)](https://github.com/alikorogluts/deepfake-python-worker/actions/workflows/ci.yml)
+[![Worker contracts](https://github.com/alikorogluts/truvalens-worker/actions/workflows/ci.yml/badge.svg)](https://github.com/alikorogluts/truvalens-worker/actions/workflows/ci.yml)
 
 **Stack:** Python 3.11 · RabbitMQ 3.13 · Docker Compose  
 **Versiyon:** 3.0.0 | **Mimari:** Clean Architecture (Async Event-Driven)
@@ -52,7 +52,7 @@ Bu servis, `.NET Web API`'nin `analysis_queue`'ya koyduğu görevleri tüketir, 
 ## Proje Yapısı (Clean Architecture)
 
 ```
-deepfake-python-worker/
+truvalens-worker/
 │
 ├── src/
 │   │
@@ -117,11 +117,11 @@ Worker/Main → Application → Domain ← Infrastructure
 
 ### Docker Compose ile çalıştırma
 
-Bu depo Python servisini ve RabbitMQ'yu içerir. [ASP.NET Core API](https://github.com/alikorogluts/DeepFake-.NET-WebAPI) ayrı çalışır. Model ağırlıkları depoda bulunmaz.
+Bu depo Python servisini ve RabbitMQ'yu içerir. [ASP.NET Core API](https://github.com/alikorogluts/truvalens-api) ayrı çalışır. Model ağırlıkları depoda bulunmaz.
 
 ```sh
-git clone https://github.com/alikorogluts/deepfake-python-worker.git
-cd deepfake-python-worker
+git clone https://github.com/alikorogluts/truvalens-worker.git
+cd truvalens-worker
 cp .env.example .env
 mkdir -p models
 ```
@@ -292,4 +292,4 @@ docker compose down
 ## İletişim
 
 **Proje Sahipleri:** [alikorogluts](https://github.com/alikorogluts) · [cihanoren](https://github.com/cihanoren)  
-**Sorun Bildirme:** [GitHub Issues](https://github.com/alikorogluts/deepfake-python-worker/issues)
+**Sorun Bildirme:** [GitHub Issues](https://github.com/alikorogluts/truvalens-worker/issues)
