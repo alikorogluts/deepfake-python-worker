@@ -1,5 +1,7 @@
 # DeepFake Detection – Python Worker
 
+[![Worker contracts](https://github.com/alikorogluts/deepfake-python-worker/actions/workflows/ci.yml/badge.svg)](https://github.com/alikorogluts/deepfake-python-worker/actions/workflows/ci.yml)
+
 **Stack:** Python 3.11 · RabbitMQ 3.13 · Docker Compose  
 **Versiyon:** 3.0.0 | **Mimari:** Clean Architecture (Async Event-Driven)
 
