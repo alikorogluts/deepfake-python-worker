@@ -11,43 +11,22 @@
 
 Bu servis, `.NET Web API`'nin `analysis_queue`'ya koyduğu görevleri tüketir, dört analiz modülünü paralel çalıştırır ve sonuçları `result_queue`'ya yayınlar. HTTP sunucusu içermez — yalnızca RabbitMQ tabanlı asenkron worker'dır.
 
-```
-.NET Web API
-    │
-    │  analysis_queue'ya publish (JSON)
-    ▼
-┌─────────────────────┐
-│      RabbitMQ        │
-│  ┌───────────────┐  │
-│  │analysis_queue │  │
-│  └──────┬────────┘  │
-│         │           │
-│  ┌──────▼────────┐  │
-│  │ result_queue  │  │
-│  └───────────────┘  │
-└─────────────────────┘
-    ↑ consume / publish ↓
-┌─────────────────────────────────────┐
-│         Python Worker               │
-│                                     │
-│  AnalyzeImageUseCase                │
-│    ├── HttpImageDownloader          │
-│    ├── ParallelAnalysisOrchestrator │
-│    │     ├── ElaService             │
-│    │     ├── FftService             │
-│    │     ├── MetadataService        │
-│    │     └── ModelService           │
-│    └── RabbitMQPublisher            │
-└─────────────────────────────────────┘
-    │
-    ▼  result_queue'dan consume
-┌─────────────────────┐
-│ .NET BackgroundSvc   │
-│  DB: Status=Completed│
-└─────────────────────┘
+```mermaid
+flowchart TD
+    Q[analysis_queue] --> D[Görseli indir]
+    D --> M[SwinV2 Tiny]
+    D --> E[ELA]
+    D --> F[FFT]
+    D --> X[EXIF]
+    M --> R[Analiz sonucu]
+    E --> R
+    F --> R
+    X --> R
+    R --> T[result_queue]
+    T --> L[.NET sonuç dinleyicisi]
 ```
 
----
+[API](https://github.com/alikorogluts/truvalens-api) · [Web istemcisi](https://github.com/alikorogluts/truvalens-web)
 
 ## Proje Yapısı (Clean Architecture)
 
